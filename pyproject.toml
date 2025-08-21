@@ -1,0 +1,10 @@
+[project]
+name = "merge_zwift_stryd"
+version = "0.1.0"
+description = "Merges a **Zwift** activity file with a **Stryd** activity file into a single tcx activity"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fitdecode>=0.11.0",
+    "lxml>=6.0.0",
+]
