@@ -132,7 +132,7 @@ def nearest_timestamp(ts, keys_sorted, max_delta=timedelta(seconds=1)):
     return best
 
 
-def merge_power_into_zwift(zwift_records, stryd_records, max_align_sec=1.0):
+def merge_into(zwift_records, stryd_records, types: list[str] = ["power"], max_align_sec=1.0):
     """
     For each Zwift record, copy in the Stryd power from the nearest Stryd record
     within max_align_sec seconds (default 1s). Returns merged list of records.
@@ -142,14 +142,22 @@ def merge_power_into_zwift(zwift_records, stryd_records, max_align_sec=1.0):
     stryd_keys = list(stryd_idx.keys())
     max_delta = timedelta(seconds=max_align_sec)
 
+    # Split types if they are given as a single comma-separated string
+    if len(types) == 1 and ',' in types[0]:
+        types = [t.strip() for t in types[0].split(',') if t.strip()]
+
+
     for zr in zwift_records:
         out = dict(zr)  # copy
         ts = zr["timestamp"]
         match_ts = nearest_timestamp(ts, stryd_keys, max_delta)
         if match_ts is not None:
-            p = stryd_idx[match_ts].get("power")
-            if p is not None:
-                out["power"] = int(p)
+            # Copy over desired fields from Stryd record
+            for field in types:
+                v = stryd_idx[match_ts].get(field)
+                if v is not None:
+                    out[field] = v
+
         # If Stryd had no nearby sample, keep Zwift value (if any)
         merged.append(out)
     return merged
@@ -232,6 +240,7 @@ def main():
     ap.add_argument("--stryd", required=True, help="Path to Stryd .fit file")
     ap.add_argument("--out", required=True, help="Output TCX path (e.g., merged.tcx)")
     ap.add_argument("--align-sec", type=float, default=1.0, help="Max seconds between samples when matching (default 1.0)")
+    ap.add_argument("--fields", nargs="+", default=["power"], help="Fields to copy from Stryd (default: power)")
     args = ap.parse_args()
 
     zwift_records, zwift_session = read_fit_records(args.zwift)
@@ -242,7 +251,7 @@ def main():
     if not stryd_records:
         print("Warning: No records found in Stryd FIT; output will just mirror Zwift.")
 
-    merged = merge_power_into_zwift(zwift_records, stryd_records, max_align_sec=args.align_sec)
+    merged = merge_into(zwift_records, stryd_records, types = args.fields, max_align_sec=args.align_sec)
 
     # Use Zwift session start time if available, else first record time
     start_time = zwift_session.get("start_time", merged[0]["timestamp"])
